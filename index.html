@@ -294,7 +294,44 @@
     table input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     table select { min-width: 60px; padding: 5px 3px; font-size: 12px; }
 
-    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #000; color: #fff; border: 1px solid var(--gold-2); padding: 10px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 600; display: none; z-index: 9999; max-width: 90vw; text-align: center; }
+    .toast { position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%); background: #000; color: #fff; border: 1px solid var(--gold-2); padding: 10px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 600; display: none; z-index: 9999; max-width: 90vw; text-align: center; }
+
+    /* FIXED BOTTOM NAVIGATION RIBBON (REFERENCE-STYLE) */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 90;
+      height: 66px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-around;
+      box-shadow: 0 -4px 18px rgba(0,0,0,0.08);
+    }
+    [data-theme="dark"] .bottom-nav {
+      background: #080808; border-top-color: #262626;
+      box-shadow: 0 -6px 20px rgba(0,0,0,0.6);
+    }
+    .bottom-nav button {
+      background: none; border: none; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      padding: 6px 16px; border-radius: 999px; color: var(--muted);
+      transition: background .18s, color .18s;
+      min-width: 62px;
+    }
+    .bottom-nav button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .bottom-nav button span { font-size: 10px; font-weight: 700; letter-spacing: 0.2px; }
+    .bottom-nav button.active {
+      background: rgba(29, 78, 216, 0.14); color: var(--primary);
+    }
+    [data-board="CBSE"] .bottom-nav button.active {
+      background: rgba(77, 107, 36, 0.18); color: var(--primary);
+    }
+    [data-theme="dark"] .bottom-nav button.active {
+      background: rgba(247, 215, 116, 0.18); color: var(--gold-1);
+    }
+    [data-theme="dark"][data-board="CBSE"] .bottom-nav button.active {
+      background: rgba(163, 201, 92, 0.2); color: #a3c95c;
+    }
+    .bottom-nav button.active svg { stroke-width: 2.3; }
+    .bottom-nav button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .wrap { padding-bottom: 88px !important; }
   </style>
 </head>
 <body>
@@ -549,6 +586,25 @@
     </div>
   </div>
 
+  <nav class="bottom-nav hidden" id="bottomNav" aria-label="Bottom Navigation">
+    <button type="button" class="active" data-bnav="myuploads" onclick="onBottomNav('myuploads')" aria-label="Home">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" data-bnav="marks" onclick="onBottomNav('marks')" aria-label="Marks">
+      <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+      <span>Marks</span>
+    </button>
+    <button type="button" id="bnavBtnMMR" data-bnav="mmr" onclick="onBottomNav('mmr')" aria-label="MMR" disabled>
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+      <span>MMR</span>
+    </button>
+    <button type="button" data-bnav="profile" onclick="onBottomNav('profile')" aria-label="Profile">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5"/></svg>
+      <span>Profile</span>
+    </button>
+  </nav>
+
   <div class="toast" id="toast"></div>
 
 <script>
@@ -755,6 +811,9 @@
     pushHistory_(name, name === 'portal' ? CURRENT_TAB : '');
     ['login', 'profile', 'portal'].forEach(s => document.getElementById('screen-' + s).classList.toggle('hidden', s !== name));
     document.getElementById('appHeader').classList.toggle('hidden', name === 'login');
+    const bNav = document.getElementById('bottomNav');
+    if (bNav) bNav.classList.toggle('hidden', name === 'login');
+    if (typeof syncBottomNav_ === 'function') syncBottomNav_(name === 'profile' ? 'profile' : CURRENT_TAB);
     if (PROFILE) saveNavState({ screen: name, board: SELECTED_BOARD, term: SELECTED_TERM });
     if (name === 'profile') {
       setBoard(getHomeBoard_());
@@ -766,10 +825,15 @@
       document.getElementById('navBtnAD').classList.toggle('hidden', !hasCT);
       document.getElementById('navBtnPD').classList.toggle('hidden', !hasCT);
       const mmrBtn = document.getElementById('navBtnMMR');
+      const bMmrBtn = document.getElementById('bnavBtnMMR');
       if (mmrBtn) {
         mmrBtn.classList.toggle('hidden', !hasCT);
         mmrBtn.disabled = true;
         mmrBtn.textContent = '🔒 View MMR';
+      }
+      if (bMmrBtn) {
+        bMmrBtn.classList.toggle('hidden', !hasCT);
+        bMmrBtn.disabled = true;
       }
       if (hasCT) refreshMMRStatus_(false);
       updateHeaderInfo();
@@ -1046,10 +1110,15 @@
       MMR_STATUS = st || { SEM_1: '', SEM_2: '', YEARLY: '' };
       const anyReady = Boolean(MMR_STATUS.SEM_1 || MMR_STATUS.SEM_2 || MMR_STATUS.YEARLY);
       const btn = document.getElementById('navBtnMMR');
+      const bBtn = document.getElementById('bnavBtnMMR');
       if (btn) {
         btn.disabled = !anyReady;
         btn.textContent = anyReady ? 'View MMR' : '🔒 View MMR';
         btn.title = anyReady ? `View MMR for ${getClassDisplay(PROFILE.classTeacherOf)}` : 'Disabled until Admin generates MMR for your class';
+      }
+      if (bBtn) {
+        bBtn.disabled = !anyReady;
+        bBtn.title = anyReady ? `View MMR for ${getClassDisplay(PROFILE.classTeacherOf)}` : 'Disabled until Admin generates MMR';
       }
       document.querySelectorAll('#mmrTermPills button').forEach(b => {
         const ready = Boolean(MMR_STATUS[b.dataset.m]);
@@ -1105,6 +1174,26 @@
     }).getClassTeacherMMR(PROFILE.classTeacherOf, mode);
   }
 
+  function syncBottomNav_(activeKey) {
+    document.querySelectorAll('#bottomNav button').forEach(b => {
+      b.classList.toggle('active', b.dataset.bnav === activeKey);
+    });
+  }
+  function onBottomNav(target) {
+    if (target === 'profile') {
+      goScreen('profile');
+      syncBottomNav_('profile');
+      return;
+    }
+    if (CURRENT_SCREEN !== 'portal') {
+      CURRENT_TAB = target;
+      goScreen('portal');
+    }
+    const topBtn = document.querySelector(`nav:not(#bottomNav) button[data-tab="${target}"]`);
+    showTab(target, topBtn);
+    syncBottomNav_(target);
+  }
+
   /* TABS */
   function showTab(name, btn) {
     if (name === 'mmr') {
@@ -1114,8 +1203,9 @@
     CURRENT_TAB = name;
     pushHistory_('portal', name);
     ['myuploads', 'marks', 'attdisc', 'pd', 'mmr'].forEach(k => document.getElementById('tab-' + k).classList.toggle('hidden', k !== name));
-    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('nav:not(#bottomNav) button').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
+    syncBottomNav_(name);
     saveNavState({ screen: 'portal', tab: name, board: SELECTED_BOARD, term: SELECTED_TERM });
     document.getElementById('sharedPicker').classList.toggle('hidden', name === 'myuploads' || name === 'mmr');
     document.getElementById('subjectBox').style.display = (name === 'marks') ? 'block' : 'none';
