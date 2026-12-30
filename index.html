@@ -1211,6 +1211,7 @@
     CURRENT_CLASS = BOOT.classes.find(c => c.class_id === cid);
     if (!CURRENT_CLASS) return;
     setBoard(CURRENT_CLASS.board); updateHeaderInfo();
+    updateTermLabelsForClass_(CURRENT_CLASS);
     const subSel = document.getElementById('subjectSel');
     subSel.innerHTML = '';
     const csMap = PROFILE.classSubjects || {};
@@ -1234,9 +1235,12 @@
     if (!CURRENT_CLASS) return;
     const sub = document.getElementById('subjectSel').value; if (!sub) return;
     const isGraded = CURRENT_CLASS.graded_only;
+    const noUnit10 = !isGraded && isStd10NoUnit_(CURRENT_CLASS);
     const draft = {};
     document.querySelectorAll('#marksTableWrap tbody tr').forEach(tr => {
-      draft[tr.dataset.adm] = isGraded ? { grade: tr.querySelector('.m-grade').value } : { unit: tr.querySelector('.m-unit').value, sem: tr.querySelector('.m-sem').value };
+      draft[tr.dataset.adm] = isGraded
+        ? { grade: tr.querySelector('.m-grade').value }
+        : { unit: noUnit10 ? '' : (tr.querySelector('.m-unit')?.value || ''), sem: tr.querySelector('.m-sem')?.value || '' };
     });
     localStorage.setItem(marksDraftKey_(CURRENT_CLASS.class_id, SELECTED_TERM, sub), JSON.stringify(draft));
   }
@@ -1293,6 +1297,19 @@
     return true;
   }
 
+  function isStd10Class_(cls) {
+    return Boolean(cls && /(?:^|_)X(?:_|$)/i.test(String(cls.class_id || '')));
+  }
+  function isStd10NoUnit_(cls) {
+    return isStd10Class_(cls) && !(BOOT && BOOT.std10_unit1_enabled === true);
+  }
+  function updateTermLabelsForClass_(cls) {
+    const is10 = isStd10Class_(cls);
+    const opt2 = document.querySelector('#termSel option[value="SEM_2"]');
+    if (opt2) opt2.textContent = is10 ? 'Selection Exam' : 'SEM 2';
+    const dash2 = document.querySelector('#dashTermPills button[data-t="SEM_2"]');
+    if (dash2) dash2.textContent = is10 ? 'Selection Exam' : 'SEM 2';
+  }
   function isGradeSubject_(subName) {
     const s = String(subName || '').trim();
     return /\bg\.?\s*k\.?\b|general\s*knowledge|value\s*ed|v\.?\s*ed|s\.?\s*u\.?\s*p\.?\s*w|\bdrawing\b/i.test(s);
@@ -1319,14 +1336,24 @@
       try { draft = JSON.parse(localStorage.getItem(marksDraftKey_(CURRENT_CLASS.class_id, SELECTED_TERM, sub)) || '{}'); } catch (e) {}
       const students = BOOT.roster[CURRENT_CLASS.class_id] || [];
       const isGraded = CURRENT_CLASS.graded_only;
+      const noUnit10 = !isGraded && isStd10NoUnit_(CURRENT_CLASS);
       const showSubGrade = !isGraded && isGradeSubject_(sub);
-      let html = `<table><thead><tr><th>Roll</th><th class="left">Student</th>${isGraded ? '<th>Grade</th>' : `<th>Unit<br/>(20)</th><th>Sem<br/>(80)</th><th>Total</th>${showSubGrade ? '<th>Grd</th>' : ''}`}</tr></thead><tbody>`;
+      const examLabel = (isStd10Class_(CURRENT_CLASS) && SELECTED_TERM === 'SEM_2') ? 'Selection<br/>(100)' : (noUnit10 ? 'Exam<br/>(100)' : 'Sem<br/>(80)');
+      let html = `<table><thead><tr><th>Roll</th><th class="left">Student</th>${isGraded ? '<th>Grade</th>' : (noUnit10 ? `<th>${examLabel}</th>${showSubGrade ? '<th>Grd</th>' : ''}` : `<th>Unit<br/>(20)</th><th>Sem<br/>(80)</th><th>Total</th>${showSubGrade ? '<th>Grd</th>' : ''}`)}</tr></thead><tbody>`;
       students.forEach(st => {
         const m = existing[st.a] || {}; const d = draft[st.a] || null;
         if (isGraded) {
           const gv = d ? d.grade : (m.grade || '');
           html += `<tr data-adm="${st.a}" data-roll="${st.r}" data-name="${st.n}"><td>${st.r}</td><td class="left"><b>${st.n}</b><br/><small style="opacity:.6">${st.a}</small></td>
             <td><select class="m-grade" onchange="saveMarksDraft();updateMarksCounter_()">${GRADES.map(g => `<option value="${g}" ${gv===g?'selected':''}>${g||'-'}</option>`).join('')}</select></td></tr>`;
+        } else if (noUnit10) {
+          const rawS = d ? d.sem : (m.sem !== '' && m.sem !== undefined ? m.sem : (m.total ?? ''));
+          const sAb = String(rawS || '').trim().toLowerCase() === 'ab';
+          const sv = sAb ? 'Ab' : rawS;
+          const gv = sAb ? 'Ab' : (sv !== '' ? gradeLocal(sv) : '');
+          html += `<tr data-adm="${st.a}" data-roll="${st.r}" data-name="${st.n}"><td>${st.r}</td><td class="left"><b>${st.n}</b><br/><small style="opacity:.6">${st.a}</small></td>
+            <td><input class="m-sem ${sAb?'ab-mark':''}" type="text" placeholder="0-100/Ab" value="${sv}" oninput="calcRow(this);saveMarksDraft()" onkeydown="onMarkKeyDown_(event,'m-sem')"/></td>
+            ${showSubGrade ? `<td class="m-grd ${gv==='Ab'?'ab-mark':''}"><b>${gv}</b></td>` : ''}</tr>`;
         } else {
           const rawU = d ? d.unit : (m.unit ?? ''), rawS = d ? d.sem : (m.sem ?? '');
           const isAbStr = (v) => String(v || '').trim().toLowerCase() === 'ab';
@@ -1357,35 +1384,35 @@
   }
   function calcRow(inp) {
     const tr = inp.closest('tr');
+    const noUnit10 = !CURRENT_CLASS.graded_only && isStd10NoUnit_(CURRENT_CLASS);
     const uEl = tr.querySelector('.m-unit'), sEl = tr.querySelector('.m-sem');
-    const uOk = validateMarkCell_(uEl, 20);
-    const sOk = validateMarkCell_(sEl, 80);
+    const uOk = noUnit10 || !uEl ? true : validateMarkCell_(uEl, 20);
+    const sOk = sEl ? validateMarkCell_(sEl, noUnit10 ? 100 : 80) : true;
     const totCell = tr.querySelector('.m-tot'), grdCell = tr.querySelector('.m-grd');
     if (!uOk || !sOk) {
-      totCell.classList.remove('ab-mark'); if (grdCell) grdCell.classList.remove('ab-mark');
-      totCell.innerHTML = `<b style="color:var(--danger)">!</b>`;
-      if (grdCell) grdCell.innerHTML = '';
+      if (totCell) { totCell.classList.remove('ab-mark'); totCell.innerHTML = `<b style="color:var(--danger)">!</b>`; }
+      if (grdCell) { grdCell.classList.remove('ab-mark'); grdCell.innerHTML = ''; }
       updateMarksCounter_();
       return;
     }
-    const uRaw = String(uEl.value || '').trim(), sRaw = String(sEl.value || '').trim();
+    const uRaw = (noUnit10 || !uEl) ? '' : String(uEl.value || '').trim();
+    const sRaw = sEl ? String(sEl.value || '').trim() : '';
     const uAb = uRaw.toLowerCase() === 'ab', sAb = sRaw.toLowerCase() === 'ab';
     if (uRaw === '' && sRaw === '') {
-      totCell.classList.remove('ab-mark'); if (grdCell) grdCell.classList.remove('ab-mark');
-      totCell.innerHTML = ''; if (grdCell) grdCell.innerHTML = '';
+      if (totCell) { totCell.classList.remove('ab-mark'); totCell.innerHTML = ''; }
+      if (grdCell) { grdCell.classList.remove('ab-mark'); grdCell.innerHTML = ''; }
       updateMarksCounter_();
       return;
     }
     if ((uAb || uRaw === '') && (sAb || sRaw === '') && (uAb || sAb)) {
-      totCell.classList.add('ab-mark'); if (grdCell) grdCell.classList.add('ab-mark');
-      totCell.innerHTML = `<b>Ab</b>`; if (grdCell) grdCell.innerHTML = `<b>Ab</b>`;
+      if (totCell) { totCell.classList.add('ab-mark'); totCell.innerHTML = `<b>Ab</b>`; }
+      if (grdCell) { grdCell.classList.add('ab-mark'); grdCell.innerHTML = `<b>Ab</b>`; }
       updateMarksCounter_();
       return;
     }
-    totCell.classList.remove('ab-mark'); if (grdCell) grdCell.classList.remove('ab-mark');
     const tot = Number(uAb || uRaw === '' ? 0 : uRaw) + Number(sAb || sRaw === '' ? 0 : sRaw);
-    totCell.innerHTML = `<b>${isNaN(tot) ? '' : tot}</b>`;
-    if (grdCell) grdCell.innerHTML = `<b>${isNaN(tot) ? '' : gradeLocal(tot)}</b>`;
+    if (totCell) { totCell.classList.remove('ab-mark'); totCell.innerHTML = `<b>${isNaN(tot) ? '' : tot}</b>`; }
+    if (grdCell) { grdCell.classList.remove('ab-mark'); grdCell.innerHTML = `<b>${isNaN(tot) ? '' : gradeLocal(tot)}</b>`; }
     updateMarksCounter_();
   }
   function saveMarks() {
@@ -1397,10 +1424,11 @@
       const bad = document.querySelector('#marksTableWrap .mark-err');
       if (bad) { bad.focus(); return toast('Please fix the red invalid mark(s) before saving (Unit: 0–20, Sem: 0–80, or Ab).', 4500); }
     }
+    const noUnit10 = !isGraded && isStd10NoUnit_(CURRENT_CLASS);
     const entries = [...document.querySelectorAll('#marksTableWrap tbody tr')].map(tr => ({
       admissionNo: tr.dataset.adm, rollNo: tr.dataset.roll, studentName: tr.dataset.name,
-      unit: isGraded ? '' : tr.querySelector('.m-unit').value,
-      sem: isGraded ? '' : tr.querySelector('.m-sem').value,
+      unit: (isGraded || noUnit10) ? '' : (tr.querySelector('.m-unit')?.value || ''),
+      sem: isGraded ? '' : (tr.querySelector('.m-sem')?.value || ''),
       gradeOverride: isGraded ? tr.querySelector('.m-grade').value : '',
     }));
     const btn = document.getElementById('saveMarksBtn');
