@@ -141,6 +141,21 @@
       border-radius: 22px; padding: 20px 20px 22px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       box-shadow: 0 18px 40px rgba(0,0,0,0.4); z-index: 2; text-align: center;
     }
+    .auth-tabs {
+      display: flex; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 999px; padding: 3px; gap: 3px; margin: 0 0 14px;
+    }
+    .auth-tabs button {
+      flex: 1; background: transparent; border: none; color: rgba(255,255,255,0.84);
+      font-size: 12px; font-weight: 800; padding: 7px 6px; border-radius: 999px; cursor: pointer;
+      transition: background .18s, color .18s; white-space: nowrap;
+    }
+    .auth-tabs button.active {
+      background: var(--gold-grad); color: #1b1605;
+    }
+    .pw-match-msg {
+      font-size: 11.5px; font-weight: 700; min-height: 16px; margin: -6px 0 8px; text-align: center;
+    }
     .cap-badge { width: 56px; height: 56px; border-radius: 50%; margin: -4px auto 10px; background: rgba(255,255,255,0.14); border: 2px solid var(--gold-1); display: flex; align-items: center; justify-content: center; }
     .glass-login h2 { margin: 0 0 14px; font-size: 18px; font-weight: 700; }
     .pill-input {
@@ -297,40 +312,81 @@
       <div class="cap-badge">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
       </div>
-      <h2>Login to Your Account</h2>
-      <div class="pill-input">
-        <input type="email" id="loginEmail" placeholder="Registered Email ID" autocomplete="email" oninput="scheduleEmailCheck_()" onblur="checkEmailNow_()" />
-      </div>
-      <div id="emailVerifyMsg" style="font-size:12px;font-weight:700;min-height:18px;margin:-6px 0 8px;text-align:center"></div>
-      <div class="pill-input">
-        <input type="password" id="loginPin" placeholder="Password (min 8 characters)" onkeydown="if(event.key==='Enter') doLogin()" />
-      </div>
-      <div class="login-row">
-        <label><input type="checkbox" id="rememberMe" checked /> Remember Me</label>
-        <button class="forgot-link" type="button" onclick="openForgotModal()">Forgot Password?</button>
-      </div>
-      <button class="gold-cta" onclick="doLogin()">&#10140; LOGIN</button>
-      <div class="hero-note">Pre-registered SVA staff only &bull; Create an 8+ char password &bull; Session 2026-27</div>
-    </div>
-  </div>
 
-  <!-- FORGOT PIN EMAIL OTP MODAL -->
-  <div id="forgotModal" class="modal-bg hidden">
-    <div class="modal-card">
-      <h3>Reset PIN via Email OTP</h3>
-      <p style="font-size:12.5px;color:var(--muted);margin:0 0 12px">Enter your registered school email to receive a 6-digit OTP.</p>
-      <label class="fld">Email Address</label>
-      <input type="email" id="otpEmail" placeholder="teacher@school.edu" style="margin-bottom:10px" />
-      <button class="btn gold" style="width:100%;margin-bottom:12px" onclick="requestOtp()">Send 6-Digit OTP</button>
-
-      <div id="otpStep2" class="hidden" style="border-top:1px solid var(--border);padding-top:12px">
-        <label class="fld">6-Digit OTP</label>
-        <input type="text" id="otpCode" placeholder="Enter OTP from email" style="margin-bottom:8px" />
-        <label class="fld">New PIN (4+ digits)</label>
-        <input type="password" id="otpNewPin" placeholder="Enter new PIN" style="margin-bottom:12px" />
-        <button class="btn" style="width:100%" onclick="submitOtpReset()">Reset PIN</button>
+      <div class="auth-tabs" id="authTabs">
+        <button type="button" class="active" data-auth="login" onclick="switchAuthTab('login')">Login</button>
+        <button type="button" data-auth="create" onclick="switchAuthTab('create')">Create</button>
+        <button type="button" data-auth="reset" onclick="switchAuthTab('reset')">Reset</button>
       </div>
-      <button class="btn ghost" style="width:100%;margin-top:8px" onclick="closeForgotModal()">Close</button>
+
+      <!-- TAB: LOGIN -->
+      <div id="auth-pane-login">
+        <h2>Login to Your Account</h2>
+        <div class="pill-input">
+          <input type="email" id="loginEmail" placeholder="Registered Email ID" autocomplete="email" oninput="syncAuthEmail_(this.value);scheduleEmailCheck_('login')" onblur="checkEmailNow_('login')" />
+        </div>
+        <div id="emailVerifyMsg" style="font-size:12px;font-weight:700;min-height:18px;margin:-6px 0 8px;text-align:center"></div>
+        <div class="pill-input">
+          <input type="password" id="loginPin" placeholder="Password (min 8 characters)" onkeydown="if(event.key==='Enter') doLogin()" />
+          <button class="eye-btn" type="button" onclick="toggleInputVis('loginPin')" aria-label="Show or hide password">👁</button>
+        </div>
+        <div class="login-row">
+          <label><input type="checkbox" id="rememberMe" checked /> Remember Me</label>
+          <button class="forgot-link" type="button" onclick="switchAuthTab('reset')">Forgot Password?</button>
+        </div>
+        <button class="gold-cta" onclick="doLogin()">&#10140; LOGIN</button>
+        <div class="hero-note">New teacher? Tap <b>Create</b> above to set your password &bull; Session 2026-27</div>
+      </div>
+
+      <!-- TAB: CREATE PASSWORD -->
+      <div id="auth-pane-create" class="hidden">
+        <h2>Create Password</h2>
+        <div class="pill-input">
+          <input type="email" id="createEmail" placeholder="Registered Email ID" autocomplete="email" oninput="syncAuthEmail_(this.value);scheduleEmailCheck_('create')" onblur="checkEmailNow_('create')" />
+        </div>
+        <div id="createEmailVerifyMsg" style="font-size:12px;font-weight:700;min-height:18px;margin:-6px 0 8px;text-align:center"></div>
+        <div class="pill-input">
+          <input type="password" id="createPw1" placeholder="New Password (min 8 chars)" oninput="checkPwMatch_('createPw1','createPw2','createMatchMsg')" />
+          <button class="eye-btn" type="button" onclick="toggleInputVis('createPw1')" aria-label="Show or hide password">👁</button>
+        </div>
+        <div class="pill-input">
+          <input type="password" id="createPw2" placeholder="Confirm Password" oninput="checkPwMatch_('createPw1','createPw2','createMatchMsg')" onkeydown="if(event.key==='Enter') doCreatePassword()" />
+          <button class="eye-btn" type="button" onclick="toggleInputVis('createPw2')" aria-label="Show or hide password">👁</button>
+        </div>
+        <div id="createMatchMsg" class="pw-match-msg"></div>
+        <div class="login-row">
+          <label><input type="checkbox" id="createRememberMe" checked /> Remember Me</label>
+          <button class="forgot-link" type="button" onclick="switchAuthTab('login')">Have password?</button>
+        </div>
+        <button class="gold-cta" onclick="doCreatePassword()">&#10003; CREATE &amp; LOGIN</button>
+        <div class="hero-note">Pre-registered SVA staff only &bull; Password saved securely</div>
+      </div>
+
+      <!-- TAB: RESET PASSWORD (EMAIL OTP) -->
+      <div id="auth-pane-reset" class="hidden">
+        <h2>Reset Password</h2>
+        <div class="pill-input">
+          <input type="email" id="otpEmail" placeholder="Registered Email ID" autocomplete="email" oninput="syncAuthEmail_(this.value)" />
+        </div>
+        <button class="gold-cta" type="button" style="margin-bottom:10px;padding:11px;font-size:13.5px" onclick="requestOtp()">Send 6-Digit OTP</button>
+
+        <div id="otpStep2" class="hidden" style="border-top:1px solid rgba(255,255,255,0.22);padding-top:12px;margin-top:4px">
+          <div class="pill-input">
+            <input type="text" id="otpCode" placeholder="Enter 6-Digit OTP" inputmode="numeric" />
+          </div>
+          <div class="pill-input">
+            <input type="password" id="otpNewPin" placeholder="New Password (min 8 chars)" oninput="checkPwMatch_('otpNewPin','otpNewPin2','resetMatchMsg')" />
+            <button class="eye-btn" type="button" onclick="toggleInputVis('otpNewPin')" aria-label="Show or hide password">👁</button>
+          </div>
+          <div class="pill-input">
+            <input type="password" id="otpNewPin2" placeholder="Confirm New Password" oninput="checkPwMatch_('otpNewPin','otpNewPin2','resetMatchMsg')" onkeydown="if(event.key==='Enter') submitOtpReset()" />
+            <button class="eye-btn" type="button" onclick="toggleInputVis('otpNewPin2')" aria-label="Show or hide password">👁</button>
+          </div>
+          <div id="resetMatchMsg" class="pw-match-msg"></div>
+          <button class="gold-cta" type="button" onclick="submitOtpReset()">&#10003; RESET PASSWORD</button>
+        </div>
+        <div class="hero-note">OTP expires in 10 minutes &bull; Check Spam/Promotions if not seen</div>
+      </div>
     </div>
   </div>
 
@@ -505,22 +561,52 @@
     if (!PROFILE) return 'teacher';
     return PROFILE.name ? `${PROFILE.name} (${PROFILE.email})` : PROFILE.email;
   }
-  function togglePin() {
-    const inp = document.getElementById('loginPin');
-    inp.type = inp.type === 'password' ? 'text' : 'password';
+  /* AUTH TABS & HELPERS */
+  function toggleInputVis(id) {
+    const inp = document.getElementById(id);
+    if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+  }
+  function togglePin() { toggleInputVis('loginPin'); }
+  function syncAuthEmail_(val) {
+    ['loginEmail', 'createEmail', 'otpEmail'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.value !== val) el.value = val;
+    });
+  }
+  function switchAuthTab(tab) {
+    ['login', 'create', 'reset'].forEach(t => {
+      const pane = document.getElementById('auth-pane-' + t);
+      if (pane) pane.classList.toggle('hidden', t !== tab);
+    });
+    document.querySelectorAll('#authTabs button').forEach(b => {
+      b.classList.toggle('active', b.dataset.auth === tab);
+    });
+    if (tab === 'login' || tab === 'create') {
+      const em = (document.getElementById('loginEmail').value || '').trim();
+      if (em && em.indexOf('@') !== -1) checkEmailNow_(tab);
+    }
+  }
+  function checkPwMatch_(id1, id2, msgId) {
+    const p1 = (document.getElementById(id1).value || '').trim();
+    const p2 = (document.getElementById(id2).value || '').trim();
+    const msg = document.getElementById(msgId);
+    if (!p2) { msg.innerHTML = ''; return; }
+    if (p1 === p2) {
+      msg.innerHTML = p1.length >= 8
+        ? `<span style="color:#86efac">✓ Passwords match</span>`
+        : `<span style="color:#fde68a">Minimum 8 characters required</span>`;
+    } else {
+      msg.innerHTML = `<span style="color:#fca5a5">✕ Passwords do not match</span>`;
+    }
   }
 
-  /* FORGOT PIN EMAIL OTP */
-  function openForgotModal() {
-    document.getElementById('otpEmail').value = document.getElementById('loginEmail').value.trim();
-    document.getElementById('otpStep2').classList.add('hidden');
-    document.getElementById('forgotModal').classList.remove('hidden');
-  }
-  function closeForgotModal() { document.getElementById('forgotModal').classList.add('hidden'); }
+  /* FORGOT / RESET PASSWORD EMAIL OTP */
+  function openForgotModal() { switchAuthTab('reset'); }
+  function closeForgotModal() { switchAuthTab('login'); }
   function requestOtp() {
-    const em = document.getElementById('otpEmail').value.trim();
-    if (!em) return toast('Enter your email address.');
-    toast('Sending OTP...');
+    const em = document.getElementById('otpEmail').value.trim().toLowerCase();
+    if (!em || em.indexOf('@') === -1) return toast('Enter your registered email address.');
+    toast('Sending 6-digit OTP...');
     google.script.run.withSuccessHandler(res => {
       if (res && res.error) return toast(res.error, 4500);
       toast(res.message || 'OTP sent! Check your email inbox.', 4500);
@@ -528,16 +614,25 @@
     }).withFailureHandler(e => toast('OTP error: ' + e.message, 4500)).sendPinResetOtp(em);
   }
   function submitOtpReset() {
-    const em = document.getElementById('otpEmail').value.trim();
+    const em = document.getElementById('otpEmail').value.trim().toLowerCase();
     const code = document.getElementById('otpCode').value.trim();
     const np = document.getElementById('otpNewPin').value.trim();
-    toast('Resetting PIN...');
+    const np2 = document.getElementById('otpNewPin2').value.trim();
+    if (!code) return toast('Enter the 6-digit OTP from your email.');
+    if (np.length < 8) return toast('New password must be at least 8 characters.');
+    if (np !== np2) return toast('Passwords do not match.');
+    toast('Resetting password...');
     google.script.run.withSuccessHandler(res => {
       if (res && res.error) return toast(res.error, 4500);
-      toast('PIN reset! Log in with your new PIN.', 4000);
-      document.getElementById('loginEmail').value = em;
-      document.getElementById('loginPin').value = np;
-      closeForgotModal();
+      toast('Password reset! Please log in with your new password.', 4500);
+      syncAuthEmail_(em);
+      document.getElementById('loginPin').value = '';
+      document.getElementById('otpCode').value = '';
+      document.getElementById('otpNewPin').value = '';
+      document.getElementById('otpNewPin2').value = '';
+      document.getElementById('resetMatchMsg').innerHTML = '';
+      document.getElementById('otpStep2').classList.add('hidden');
+      switchAuthTab('login');
     }).withFailureHandler(e => toast('Reset error: ' + e.message, 4500)).resetPinWithOtp(em, code, np);
   }
 
@@ -693,40 +788,93 @@
   /* REAL-TIME EMAIL VERIFICATION BADGE */
   let EMAIL_CHECK_TIMER = null;
   let LAST_EMAIL_VERIFIED = null;
-  function scheduleEmailCheck_() {
+  let LAST_EMAIL_IS_NEW = null;
+  function scheduleEmailCheck_(mode) {
     clearTimeout(EMAIL_CHECK_TIMER);
-    const em = document.getElementById('loginEmail').value.trim().toLowerCase();
-    const box = document.getElementById('emailVerifyMsg');
+    const em = (document.getElementById(mode === 'create' ? 'createEmail' : 'loginEmail').value || '').trim().toLowerCase();
+    const boxIds = ['emailVerifyMsg', 'createEmailVerifyMsg'];
     if (!em || em.indexOf('@') === -1 || em.indexOf('.') === -1) {
-      box.innerHTML = '';
+      boxIds.forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
       LAST_EMAIL_VERIFIED = null;
+      LAST_EMAIL_IS_NEW = null;
       return;
     }
-    EMAIL_CHECK_TIMER = setTimeout(checkEmailNow_, 450);
+    EMAIL_CHECK_TIMER = setTimeout(() => checkEmailNow_(mode), 450);
   }
-  function checkEmailNow_() {
-    const em = document.getElementById('loginEmail').value.trim().toLowerCase();
-    const box = document.getElementById('emailVerifyMsg');
+  function checkEmailNow_(mode) {
+    const em = (document.getElementById(mode === 'create' ? 'createEmail' : 'loginEmail').value || '').trim().toLowerCase();
+    const loginBox = document.getElementById('emailVerifyMsg');
+    const createBox = document.getElementById('createEmailVerifyMsg');
     if (!em || em.indexOf('@') === -1 || em.indexOf('.') === -1) {
-      box.innerHTML = '';
+      if (loginBox) loginBox.innerHTML = '';
+      if (createBox) createBox.innerHTML = '';
       LAST_EMAIL_VERIFIED = null;
+      LAST_EMAIL_IS_NEW = null;
       return;
     }
-    box.innerHTML = `<span style="color:rgba(255,255,255,0.72)">Checking email...</span>`;
+    const checking = `<span style="color:rgba(255,255,255,0.72)">Checking email...</span>`;
+    if (loginBox) loginBox.innerHTML = checking;
+    if (createBox) createBox.innerHTML = checking;
     google.script.run.withSuccessHandler(res => {
-      // Ignore stale responses if user kept typing
-      if (document.getElementById('loginEmail').value.trim().toLowerCase() !== em) return;
+      if ((document.getElementById('loginEmail').value || '').trim().toLowerCase() !== em) return;
       if (res && res.verified) {
         LAST_EMAIL_VERIFIED = true;
-        const hint = res.isNew ? 'Create password (8+ chars)' : 'Enter your password';
-        box.innerHTML = `<span style="display:inline-block;background:rgba(22,163,74,0.22);border:1px solid #4ade80;color:#86efac;padding:3px 10px;border-radius:999px">✓ Verified • ${res.name} (${res.teacherId}) — ${hint}</span>`;
+        LAST_EMAIL_IS_NEW = Boolean(res.isNew);
+        const loginHint = res.isNew
+          ? `Tap <b style="text-decoration:underline;cursor:pointer" onclick="switchAuthTab('create')">Create</b> to set password`
+          : `Enter your password`;
+        const createHint = res.isNew
+          ? `Ready to create password (8+ chars)`
+          : `Already created — tap <b style="text-decoration:underline;cursor:pointer" onclick="switchAuthTab('login')">Login</b> or <b style="text-decoration:underline;cursor:pointer" onclick="switchAuthTab('reset')">Reset</b>`;
+        if (loginBox) loginBox.innerHTML = `<span style="display:inline-block;background:rgba(22,163,74,0.22);border:1px solid #4ade80;color:#86efac;padding:3px 10px;border-radius:999px">✓ Verified • ${res.name} (${res.teacherId}) — ${loginHint}</span>`;
+        if (createBox) createBox.innerHTML = `<span style="display:inline-block;background:rgba(22,163,74,0.22);border:1px solid #4ade80;color:#86efac;padding:3px 10px;border-radius:999px">✓ Verified • ${res.name} (${res.teacherId}) — ${createHint}</span>`;
       } else {
         LAST_EMAIL_VERIFIED = false;
-        box.innerHTML = `<span style="display:inline-block;background:rgba(220,38,38,0.22);border:1px solid #f87171;color:#fca5a5;padding:3px 10px;border-radius:999px">✕ Not registered</span>`;
+        LAST_EMAIL_IS_NEW = null;
+        const bad = `<span style="display:inline-block;background:rgba(220,38,38,0.22);border:1px solid #f87171;color:#fca5a5;padding:3px 10px;border-radius:999px">✕ Not registered</span>`;
+        if (loginBox) loginBox.innerHTML = bad;
+        if (createBox) createBox.innerHTML = bad;
       }
     }).withFailureHandler(() => {
-      box.innerHTML = '';
+      if (loginBox) loginBox.innerHTML = '';
+      if (createBox) createBox.innerHTML = '';
     }).checkTeacherEmail(em);
+  }
+
+  function finishAuthSuccess_(res, remember) {
+    if (res.token) localStorage.setItem('sva_token', res.token);
+    PROFILE = res.profile;
+    localStorage.setItem('sva_profile', JSON.stringify(PROFILE));
+    if (remember) localStorage.setItem('sva_remember', '1');
+    else localStorage.removeItem('sva_remember');
+    localStorage.removeItem('sva_saved_pin');
+    google.script.run.withSuccessHandler(data => {
+      data.classes.forEach(c => {
+        c.subjects = cleanList(c.subjects);
+        c.pd_subjects = cleanList(c.pd_subjects);
+      });
+      BOOT = data;
+      if (res.isNew || !PROFILE.name) { toast('Welcome! Please complete your profile.'); goScreen('profile'); }
+      else { toast(`Welcome, ${PROFILE.name}!`); goScreen('portal'); }
+    }).withFailureHandler(e => toast('Data load error: ' + e.message, 5000)).getBootstrapData();
+  }
+
+  /* CREATE PASSWORD */
+  function doCreatePassword() {
+    const email = document.getElementById('createEmail').value.trim().toLowerCase();
+    const p1 = document.getElementById('createPw1').value.trim();
+    const p2 = document.getElementById('createPw2').value.trim();
+    const remember = document.getElementById('createRememberMe').checked;
+    if (!email || email.indexOf('@') === -1) return toast('Enter a valid Email ID.');
+    if (LAST_EMAIL_VERIFIED === false) return toast('Not registered', 4000);
+    if (p1.length < 8) return toast('Password must be at least 8 characters.');
+    if (p1 !== p2) return toast('Passwords do not match.');
+    toast('Saving password...');
+    google.script.run.withSuccessHandler(res => {
+      if (res.error) return toast(res.error, 4500);
+      toast('Password created! Logging you in...', 3500);
+      finishAuthSuccess_(res, remember);
+    }).withFailureHandler(e => toast('Create error: ' + e.message, 4500)).createTeacherPassword(email, p1, p2);
   }
 
   /* LOGIN / LOGOUT */
@@ -736,26 +884,20 @@
     const remember = document.getElementById('rememberMe').checked;
     if (!email || email.indexOf('@') === -1) return toast('Enter a valid Email ID.');
     if (LAST_EMAIL_VERIFIED === false) return toast('Not registered', 4000);
+    if (LAST_EMAIL_IS_NEW === true) {
+      toast('Please create your password first.', 3500);
+      switchAuthTab('create');
+      return;
+    }
     if (pin.length < 8) return toast('Password must be at least 8 characters.');
     toast('Signing in...');
     google.script.run.withSuccessHandler(res => {
-      if (res.error) return toast(res.error, 4000);
-      if (res.token) localStorage.setItem('sva_token', res.token);
-      PROFILE = res.profile;
-      localStorage.setItem('sva_profile', JSON.stringify(PROFILE));
-      if (remember) localStorage.setItem('sva_remember', '1');
-      else localStorage.removeItem('sva_remember');
-      localStorage.removeItem('sva_saved_pin');
-      // Fetch full authenticated bootstrap data right after login
-      google.script.run.withSuccessHandler(data => {
-        data.classes.forEach(c => {
-          c.subjects = cleanList(c.subjects);
-          c.pd_subjects = cleanList(c.pd_subjects);
-        });
-        BOOT = data;
-        if (res.isNew || !PROFILE.name) { toast('Welcome! Please complete your profile.'); goScreen('profile'); }
-        else { toast(`Welcome, ${PROFILE.name}!`); goScreen('portal'); }
-      }).withFailureHandler(e => toast('Data load error: ' + e.message, 5000)).getBootstrapData();
+      if (res.error) {
+        toast(res.error, 4500);
+        if (String(res.error).toLowerCase().includes('create')) switchAuthTab('create');
+        return;
+      }
+      finishAuthSuccess_(res, remember);
     }).withFailureHandler(e => toast('Login error: ' + e.message)).loginOrRegister(email, pin);
   }
   function doLogout() {
@@ -766,6 +908,9 @@
     localStorage.removeItem('sva_profile'); localStorage.removeItem('sva_remember');
     localStorage.removeItem('sva_saved_pin'); localStorage.removeItem('sva_nav_state');
     document.getElementById('loginPin').value = '';
+    const cp1 = document.getElementById('createPw1'), cp2 = document.getElementById('createPw2'), cm = document.getElementById('createMatchMsg');
+    if (cp1) cp1.value = ''; if (cp2) cp2.value = ''; if (cm) cm.innerHTML = '';
+    switchAuthTab('login');
     setBoard('CISCE');
     goScreen('login');
   }
