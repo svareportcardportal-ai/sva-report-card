@@ -1084,7 +1084,8 @@
             html += `<td class="ab-mark">Ab</td>`;
           } else {
             const subGraded = isGraded || sr.evalMode === 'GRADED';
-            html += `<td>${subGraded ? (sr.grade || '-') : (sr.score !== '' ? `${sr.score} (${sr.grade||'-'})` : '-')}</td>`;
+            const showG = isGradeSubject_(sr.subject);
+            html += `<td>${subGraded ? (sr.grade || '-') : (sr.score !== '' ? (showG ? `${sr.score} (${sr.grade||'-'})` : `${sr.score}`) : '-')}</td>`;
           }
         });
         if (!isGraded) {
@@ -1287,6 +1288,11 @@
     return true;
   }
 
+  function isGradeSubject_(subName) {
+    const s = String(subName || '').trim();
+    return /\bg\.?\s*k\.?\b|general\s*knowledge|value\s*ed|v\.?\s*ed|s\.?\s*u\.?\s*p\.?\s*w|\bdrawing\b/i.test(s);
+  }
+
   function loadMarksGrid() {
     if (!CURRENT_CLASS) return;
     const sub = document.getElementById('subjectSel').value; if (!sub) return;
@@ -1308,7 +1314,8 @@
       try { draft = JSON.parse(localStorage.getItem(marksDraftKey_(CURRENT_CLASS.class_id, SELECTED_TERM, sub)) || '{}'); } catch (e) {}
       const students = BOOT.roster[CURRENT_CLASS.class_id] || [];
       const isGraded = CURRENT_CLASS.graded_only;
-      let html = `<table><thead><tr><th>Roll</th><th class="left">Student</th>${isGraded ? '<th>Grade</th>' : '<th>Unit<br/>(20)</th><th>Sem<br/>(80)</th><th>Total</th><th>Grd</th>'}</tr></thead><tbody>`;
+      const showSubGrade = !isGraded && isGradeSubject_(sub);
+      let html = `<table><thead><tr><th>Roll</th><th class="left">Student</th>${isGraded ? '<th>Grade</th>' : `<th>Unit<br/>(20)</th><th>Sem<br/>(80)</th><th>Total</th>${showSubGrade ? '<th>Grd</th>' : ''}`}</tr></thead><tbody>`;
       students.forEach(st => {
         const m = existing[st.a] || {}; const d = draft[st.a] || null;
         if (isGraded) {
@@ -1328,7 +1335,7 @@
           html += `<tr data-adm="${st.a}" data-roll="${st.r}" data-name="${st.n}"><td>${st.r}</td><td class="left"><b>${st.n}</b><br/><small style="opacity:.6">${st.a}</small></td>
             <td><input class="m-unit ${uAb?'ab-mark':''}" type="text" placeholder="0-20/Ab" value="${uv}" oninput="calcRow(this);saveMarksDraft()" onkeydown="onMarkKeyDown_(event,'m-unit')"/></td>
             <td><input class="m-sem ${sAb?'ab-mark':''}" type="text" placeholder="0-80/Ab" value="${sv}" oninput="calcRow(this);saveMarksDraft()" onkeydown="onMarkKeyDown_(event,'m-sem')"/></td>
-            <td class="m-tot ${tv==='Ab'?'ab-mark':''}"><b>${tv}</b></td><td class="m-grd ${gv==='Ab'?'ab-mark':''}"><b>${gv}</b></td></tr>`;
+            <td class="m-tot ${tv==='Ab'?'ab-mark':''}"><b>${tv}</b></td>${showSubGrade ? `<td class="m-grd ${gv==='Ab'?'ab-mark':''}"><b>${gv}</b></td>` : ''}</tr>`;
         }
       });
       html += `</tbody></table>`;
@@ -1350,30 +1357,30 @@
     const sOk = validateMarkCell_(sEl, 80);
     const totCell = tr.querySelector('.m-tot'), grdCell = tr.querySelector('.m-grd');
     if (!uOk || !sOk) {
-      totCell.classList.remove('ab-mark'); grdCell.classList.remove('ab-mark');
+      totCell.classList.remove('ab-mark'); if (grdCell) grdCell.classList.remove('ab-mark');
       totCell.innerHTML = `<b style="color:var(--danger)">!</b>`;
-      grdCell.innerHTML = '';
+      if (grdCell) grdCell.innerHTML = '';
       updateMarksCounter_();
       return;
     }
     const uRaw = String(uEl.value || '').trim(), sRaw = String(sEl.value || '').trim();
     const uAb = uRaw.toLowerCase() === 'ab', sAb = sRaw.toLowerCase() === 'ab';
     if (uRaw === '' && sRaw === '') {
-      totCell.classList.remove('ab-mark'); grdCell.classList.remove('ab-mark');
-      totCell.innerHTML = ''; grdCell.innerHTML = '';
+      totCell.classList.remove('ab-mark'); if (grdCell) grdCell.classList.remove('ab-mark');
+      totCell.innerHTML = ''; if (grdCell) grdCell.innerHTML = '';
       updateMarksCounter_();
       return;
     }
     if ((uAb || uRaw === '') && (sAb || sRaw === '') && (uAb || sAb)) {
-      totCell.classList.add('ab-mark'); grdCell.classList.add('ab-mark');
-      totCell.innerHTML = `<b>Ab</b>`; grdCell.innerHTML = `<b>Ab</b>`;
+      totCell.classList.add('ab-mark'); if (grdCell) grdCell.classList.add('ab-mark');
+      totCell.innerHTML = `<b>Ab</b>`; if (grdCell) grdCell.innerHTML = `<b>Ab</b>`;
       updateMarksCounter_();
       return;
     }
-    totCell.classList.remove('ab-mark'); grdCell.classList.remove('ab-mark');
+    totCell.classList.remove('ab-mark'); if (grdCell) grdCell.classList.remove('ab-mark');
     const tot = Number(uAb || uRaw === '' ? 0 : uRaw) + Number(sAb || sRaw === '' ? 0 : sRaw);
     totCell.innerHTML = `<b>${isNaN(tot) ? '' : tot}</b>`;
-    grdCell.innerHTML = `<b>${isNaN(tot) ? '' : gradeLocal(tot)}</b>`;
+    if (grdCell) grdCell.innerHTML = `<b>${isNaN(tot) ? '' : gradeLocal(tot)}</b>`;
     updateMarksCounter_();
   }
   function saveMarks() {
