@@ -1,0 +1,6 @@
+{
+    "apkUrl":  "https://github.com/svareportcardportal-ai/sva-report-card/releases/download/v6.0/ver_6_sva_reportcard.apk",
+    "versionCode":  6,
+    "versionName":  "6.0",
+    "releaseNotes":  "Instant live updates (no stale cache) + security upgrade (session tokens, RBAC)."
+}
