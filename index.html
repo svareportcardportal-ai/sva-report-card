@@ -432,11 +432,16 @@
         <div><label class="fld">Full Name *</label><input type="text" id="profName" placeholder="e.g. Ananya Roy" /></div>
         <div><label class="fld">Class Teacher Of (Only One)</label><select id="profCT"><option value="NA">N.A. (Not Applicable)</option></select></div>
       </div>
-      <label class="fld">Classes &amp; Sections Teaching</label>
-      <div id="profClassesCISCE" style="margin-bottom:10px"></div>
-      <div id="profClassesCBSE" style="margin-bottom:14px"></div>
-      <label class="fld">Subjects Teaching — Class &amp; Section Wise</label>
-      <div id="profSubjectsWrap"></div>
+      <div style="border:2px solid #ef4444;border-radius:14px;padding:12px 13px;margin:14px 0;background:rgba(239,68,68,0.08)">
+        <div style="display:inline-block;background:#dc2626;color:#fff;font-size:12px;font-weight:800;letter-spacing:0.6px;padding:5px 12px;border-radius:999px;margin-bottom:10px;text-transform:uppercase">STEP 1 &bull; Classes &amp; Sections Teaching</div>
+        <div id="profClassesCISCE" style="margin-bottom:10px"></div>
+        <div id="profClassesCBSE"></div>
+      </div>
+
+      <div style="border:2px solid #f97316;border-radius:14px;padding:12px 13px;margin:14px 0;background:rgba(249,115,22,0.08)">
+        <div style="display:inline-block;background:#ea580c;color:#fff;font-size:12px;font-weight:800;letter-spacing:0.6px;padding:5px 12px;border-radius:999px;margin-bottom:10px;text-transform:uppercase">STEP 2 &bull; Subjects Teaching &mdash; Class &amp; Section Wise</div>
+        <div id="profSubjectsWrap"></div>
+      </div>
       <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn gold" onclick="saveProfile()">Save Profile &amp; Open My Uploads &rarr;</button>
         <button class="btn ghost" onclick="goScreen('portal')" id="profCancelBtn">Cancel</button>
