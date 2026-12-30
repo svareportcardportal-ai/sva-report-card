@@ -121,7 +121,7 @@
     }
     .ribbon-tl { position: absolute; top: 0; left: 0; width: 150px; height: 150px; pointer-events: none; }
     .ribbon-br { position: absolute; bottom: 0; right: 0; width: 170px; height: 170px; pointer-events: none; }
-    .hero-top-bar { width: 100%; max-width: 420px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; z-index: 3; }
+    .hero-top-bar { width: 100%; max-width: 420px; display: flex; justify-content: flex-end; align-items: center; margin-bottom: 10px; z-index: 3; }
     .board-switch-mini { display: inline-flex; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; padding: 3px; gap: 2px; }
     .board-switch-mini button { background: transparent; color: rgba(255,255,255,0.85); border: none; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; }
     .board-switch-mini button.active { background: var(--gold-grad); color: #1b1605; }
@@ -282,10 +282,6 @@
     </svg>
 
     <div class="hero-top-bar">
-      <div class="board-switch-mini">
-        <button id="loginBtnCISCE" class="active" onclick="setBoard('CISCE')">CISCE</button>
-        <button id="loginBtnCBSE" onclick="setBoard('CBSE')">CBSE</button>
-      </div>
       <div class="sun-moon-pill" onclick="toggleTheme()">
         <span class="sm-dot sm-sun">☀️</span>
         <span class="sm-dot sm-moon">🌙</span>
