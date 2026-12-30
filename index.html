@@ -1252,7 +1252,15 @@
     if (!PROFILE || !BOOT) return;
     document.getElementById('myDashTitle').textContent = `Welcome, ${PROFILE.name || PROFILE.email}`;
     google.script.run.withSuccessHandler(prog => {
-      document.getElementById('myDashSub').textContent = `${prog.term} • Deadline: ${prog.deadline}${prog.isOverdue ? ' (OVERDUE)' : ''}`;
+      const dlRaw = prog.deadline || '';
+      const dlParsed = new Date(dlRaw);
+      let dlEnd = isNaN(dlParsed.getTime()) ? null : new Date(dlParsed.getFullYear(), dlParsed.getMonth(), dlParsed.getDate(), 23, 59, 59, 999).getTime();
+      const hrsLeft = dlEnd ? (dlEnd - Date.now()) / 3600000 : 9999;
+      const isUrgent = Boolean(prog.isOverdue || hrsLeft <= 48);
+      const dlColor = isUrgent ? '#ef4444' : '#f97316';
+      const dlLabel = isNaN(dlParsed.getTime()) ? dlRaw : dlParsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      const dlTag = prog.isOverdue ? ' (OVERDUE!)' : (hrsLeft <= 48 ? ' (DUE SOON!)' : '');
+      document.getElementById('myDashSub').innerHTML = `${prog.term} &bull; <span style="color:${dlColor};font-weight:800">Deadline: ${dlLabel}${dlTag}</span>`;
       const mySet = new Set([...(PROFILE.classesTeaching || [])]);
       if (PROFILE.classTeacherOf && PROFILE.classTeacherOf !== 'NA') mySet.add(PROFILE.classTeacherOf);
       const csMap = PROFILE.classSubjects || {};
