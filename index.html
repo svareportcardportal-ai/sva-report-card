@@ -548,6 +548,13 @@
   function toggleTheme() {
     applyTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark');
   }
+  function getHomeBoard_() {
+    if (BOOT && PROFILE && PROFILE.classTeacherOf && PROFILE.classTeacherOf !== 'NA') {
+      const ct = BOOT.classes.find(x => x.class_id === PROFILE.classTeacherOf);
+      if (ct && ct.board === 'CBSE') return 'CBSE';
+    }
+    return 'CISCE';
+  }
   function setBoard(board) {
     SELECTED_BOARD = (board === 'CBSE') ? 'CBSE' : 'CISCE';
     document.documentElement.setAttribute('data-board', SELECTED_BOARD);
@@ -556,6 +563,7 @@
     if (b1 && b2) { b1.classList.toggle('active', SELECTED_BOARD === 'CISCE'); b2.classList.toggle('active', SELECTED_BOARD === 'CBSE'); }
     const sel = document.getElementById('boardSel');
     if (sel) sel.value = SELECTED_BOARD;
+    if (typeof updateHeaderInfo === 'function' && PROFILE) updateHeaderInfo();
   }
   function setTerm(term) {
     SELECTED_TERM = term === 'SEM_2' ? 'SEM_2' : 'SEM_1';
@@ -608,8 +616,12 @@
     ['login', 'profile', 'portal'].forEach(s => document.getElementById('screen-' + s).classList.toggle('hidden', s !== name));
     document.getElementById('appHeader').classList.toggle('hidden', name === 'login');
     if (PROFILE) saveNavState({ screen: name, board: SELECTED_BOARD, term: SELECTED_TERM });
-    if (name === 'profile') buildProfileForm();
+    if (name === 'profile') {
+      setBoard(getHomeBoard_());
+      buildProfileForm();
+    }
     if (name === 'portal') {
+      setBoard(getHomeBoard_());
       const hasCT = PROFILE && PROFILE.classTeacherOf && PROFILE.classTeacherOf !== 'NA';
       document.getElementById('navBtnAD').classList.toggle('hidden', !hasCT);
       document.getElementById('navBtnPD').classList.toggle('hidden', !hasCT);
@@ -713,6 +725,7 @@
     localStorage.removeItem('sva_profile'); localStorage.removeItem('sva_remember');
     localStorage.removeItem('sva_saved_pin'); localStorage.removeItem('sva_nav_state');
     document.getElementById('loginPin').value = '';
+    setBoard('CISCE');
     goScreen('login');
   }
 
@@ -798,7 +811,7 @@
     saveNavState({ screen: 'portal', tab: name, board: SELECTED_BOARD, term: SELECTED_TERM });
     document.getElementById('sharedPicker').classList.toggle('hidden', name === 'myuploads');
     document.getElementById('subjectBox').style.display = (name === 'marks') ? 'block' : 'none';
-    if (name === 'myuploads') renderMyDashboard();
+    if (name === 'myuploads') { setBoard(getHomeBoard_()); renderMyDashboard(); }
     if (name === 'marks') populateClasses(getNavState().classId);
     if (name === 'attdisc' || name === 'pd') {
       if (PROFILE.classTeacherOf && PROFILE.classTeacherOf !== 'NA') {
