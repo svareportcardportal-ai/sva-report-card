@@ -299,17 +299,18 @@
       </div>
       <h2>Login to Your Account</h2>
       <div class="pill-input">
-        <input type="email" id="loginEmail" placeholder="Email ID" autocomplete="email" />
+        <input type="email" id="loginEmail" placeholder="Registered Email ID" autocomplete="email" oninput="scheduleEmailCheck_()" onblur="checkEmailNow_()" />
       </div>
+      <div id="emailVerifyMsg" style="font-size:12px;font-weight:700;min-height:18px;margin:-6px 0 8px;text-align:center"></div>
       <div class="pill-input">
-        <input type="password" id="loginPin" placeholder="4-Digit PIN" onkeydown="if(event.key==='Enter') doLogin()" />
+        <input type="password" id="loginPin" placeholder="Password (min 8 characters)" onkeydown="if(event.key==='Enter') doLogin()" />
       </div>
       <div class="login-row">
         <label><input type="checkbox" id="rememberMe" checked /> Remember Me</label>
-        <button class="forgot-link" type="button" onclick="openForgotModal()">Forgot PIN?</button>
+        <button class="forgot-link" type="button" onclick="openForgotModal()">Forgot Password?</button>
       </div>
       <button class="gold-cta" onclick="doLogin()">&#10140; LOGIN</button>
-      <div class="hero-note">First-time teachers are registered automatically &bull; Session 2026-27</div>
+      <div class="hero-note">Pre-registered SVA staff only &bull; Create an 8+ char password &bull; Session 2026-27</div>
     </div>
   </div>
 
@@ -689,13 +690,53 @@
     }
   }
 
+  /* REAL-TIME EMAIL VERIFICATION BADGE */
+  let EMAIL_CHECK_TIMER = null;
+  let LAST_EMAIL_VERIFIED = null;
+  function scheduleEmailCheck_() {
+    clearTimeout(EMAIL_CHECK_TIMER);
+    const em = document.getElementById('loginEmail').value.trim().toLowerCase();
+    const box = document.getElementById('emailVerifyMsg');
+    if (!em || em.indexOf('@') === -1 || em.indexOf('.') === -1) {
+      box.innerHTML = '';
+      LAST_EMAIL_VERIFIED = null;
+      return;
+    }
+    EMAIL_CHECK_TIMER = setTimeout(checkEmailNow_, 450);
+  }
+  function checkEmailNow_() {
+    const em = document.getElementById('loginEmail').value.trim().toLowerCase();
+    const box = document.getElementById('emailVerifyMsg');
+    if (!em || em.indexOf('@') === -1 || em.indexOf('.') === -1) {
+      box.innerHTML = '';
+      LAST_EMAIL_VERIFIED = null;
+      return;
+    }
+    box.innerHTML = `<span style="color:rgba(255,255,255,0.72)">Checking email...</span>`;
+    google.script.run.withSuccessHandler(res => {
+      // Ignore stale responses if user kept typing
+      if (document.getElementById('loginEmail').value.trim().toLowerCase() !== em) return;
+      if (res && res.verified) {
+        LAST_EMAIL_VERIFIED = true;
+        const hint = res.isNew ? 'Create password (8+ chars)' : 'Enter your password';
+        box.innerHTML = `<span style="display:inline-block;background:rgba(22,163,74,0.22);border:1px solid #4ade80;color:#86efac;padding:3px 10px;border-radius:999px">✓ Verified • ${res.name} (${res.teacherId}) — ${hint}</span>`;
+      } else {
+        LAST_EMAIL_VERIFIED = false;
+        box.innerHTML = `<span style="display:inline-block;background:rgba(220,38,38,0.22);border:1px solid #f87171;color:#fca5a5;padding:3px 10px;border-radius:999px">✕ Not registered</span>`;
+      }
+    }).withFailureHandler(() => {
+      box.innerHTML = '';
+    }).checkTeacherEmail(em);
+  }
+
   /* LOGIN / LOGOUT */
   function doLogin() {
     const email = document.getElementById('loginEmail').value.trim().toLowerCase();
     const pin = document.getElementById('loginPin').value.trim();
     const remember = document.getElementById('rememberMe').checked;
     if (!email || email.indexOf('@') === -1) return toast('Enter a valid Email ID.');
-    if (pin.length < 4) return toast('Enter a 4+ digit PIN.');
+    if (LAST_EMAIL_VERIFIED === false) return toast('Not registered', 4000);
+    if (pin.length < 8) return toast('Password must be at least 8 characters.');
     toast('Signing in...');
     google.script.run.withSuccessHandler(res => {
       if (res.error) return toast(res.error, 4000);
