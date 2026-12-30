@@ -584,6 +584,7 @@
             <button class="btn ghost" style="padding:6px 12px" onclick="refreshMMRStatus_(true)">↻</button>
           </div>
         </div>
+        <div id="crossCheckBar" class="hidden" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
         <div class="scroll" id="mmrTableWrap" style="margin-top:8px">Select a term to view your class MMR.</div>
       </div>
     </div>
@@ -835,7 +836,7 @@
         bMmrBtn.classList.toggle('hidden', !hasCT);
         bMmrBtn.disabled = true;
       }
-      if (hasCT) refreshMMRStatus_(false);
+      refreshMMRStatus_(false);
       syncTopNavVisibility_(CURRENT_TAB || 'myuploads');
       updateHeaderInfo();
       populateClasses(getNavState().classId);
@@ -1104,48 +1105,88 @@
   }
 
   let MMR_STATUS = { SEM_1: '', SEM_2: '', YEARLY: '' };
+  let CROSS_CHECK_MMRS = [];
   let CURRENT_MMR_MODE = 'SEM_1';
+  let CURRENT_MMR_CLASS_ID = '';
   function refreshMMRStatus_(reloadIfOpen) {
-    if (!PROFILE || !PROFILE.classTeacherOf || PROFILE.classTeacherOf === 'NA') return;
-    google.script.run.withSuccessHandler(st => {
+    if (!PROFILE) return;
+    const hasCT = PROFILE.classTeacherOf && PROFILE.classTeacherOf !== 'NA';
+    const ctPromise = hasCT
+      ? new Promise(res => google.script.run.withSuccessHandler(st => res(st || {})).withFailureHandler(() => res({})).getMMRStatus(PROFILE.classTeacherOf))
+      : Promise.resolve({});
+    const xcPromise = new Promise(res => google.script.run.withSuccessHandler(list => res(Array.isArray(list) ? list : [])).withFailureHandler(() => res([])).getMyCrossCheckMMRs());
+
+    Promise.all([ctPromise, xcPromise]).then(([st, xcList]) => {
       MMR_STATUS = st || { SEM_1: '', SEM_2: '', YEARLY: '' };
-      const anyReady = Boolean(MMR_STATUS.SEM_1 || MMR_STATUS.SEM_2 || MMR_STATUS.YEARLY);
+      CROSS_CHECK_MMRS = xcList || [];
+      const ctReady = Boolean(MMR_STATUS.SEM_1 || MMR_STATUS.SEM_2 || MMR_STATUS.YEARLY);
+      const xcReady = CROSS_CHECK_MMRS.some(x => x.published);
+      const anyReady = ctReady || xcReady;
+
       const btn = document.getElementById('navBtnMMR');
       const bBtn = document.getElementById('bnavBtnMMR');
       if (btn) {
         btn.disabled = !anyReady;
         btn.textContent = anyReady ? 'View MMR' : '🔒 View MMR';
-        btn.title = anyReady ? `View MMR for ${getClassDisplay(PROFILE.classTeacherOf)}` : 'Disabled until Admin generates MMR for your class';
       }
       if (bBtn) {
+        bBtn.classList.toggle('hidden', !(hasCT || CROSS_CHECK_MMRS.length));
         bBtn.disabled = !anyReady;
-        bBtn.title = anyReady ? `View MMR for ${getClassDisplay(PROFILE.classTeacherOf)}` : 'Disabled until Admin generates MMR';
       }
+
+      // Render cross-check switcher pills
+      const bar = document.getElementById('crossCheckBar');
+      if (bar) {
+        const items = [];
+        if (hasCT && ctReady) {
+          items.push(`<button class="btn sm gold" onclick="loadTeacherMMR(CURRENT_MMR_MODE,'${PROFILE.classTeacherOf}')">My Class: ${getClassDisplay(PROFILE.classTeacherOf)}</button>`);
+        }
+        CROSS_CHECK_MMRS.filter(x => x.published).forEach(x => {
+          items.push(`<button class="btn sm ghost" onclick="loadTeacherMMR('${x.termMode}','${x.classId}')">Cross-Check: ${x.displayName} (${x.termMode})</button>`);
+        });
+        bar.classList.toggle('hidden', items.length <= 1);
+        bar.innerHTML = items.join('');
+      }
+
       document.querySelectorAll('#mmrTermPills button').forEach(b => {
         const ready = Boolean(MMR_STATUS[b.dataset.m]);
-        b.disabled = !ready;
-        b.style.opacity = ready ? '1' : '0.4';
+        b.disabled = !ready && !(CROSS_CHECK_MMRS.some(x => x.published && x.termMode === b.dataset.m));
+        b.style.opacity = b.disabled ? '0.4' : '1';
       });
+
       if (reloadIfOpen && CURRENT_TAB === 'mmr' && anyReady) {
-        const mode = MMR_STATUS[CURRENT_MMR_MODE] ? CURRENT_MMR_MODE : (MMR_STATUS.SEM_1 ? 'SEM_1' : (MMR_STATUS.SEM_2 ? 'SEM_2' : 'YEARLY'));
-        loadTeacherMMR(mode);
+        if (ctReady) {
+          const mode = MMR_STATUS[CURRENT_MMR_MODE] ? CURRENT_MMR_MODE : (MMR_STATUS.SEM_1 ? 'SEM_1' : (MMR_STATUS.SEM_2 ? 'SEM_2' : 'YEARLY'));
+          loadTeacherMMR(mode, PROFILE.classTeacherOf);
+        } else {
+          const first = CROSS_CHECK_MMRS.find(x => x.published);
+          if (first) loadTeacherMMR(first.termMode, first.classId);
+        }
       }
-    }).withFailureHandler(() => {}).getMMRStatus(PROFILE.classTeacherOf);
+    });
   }
 
-  function loadTeacherMMR(mode) {
-    if (!PROFILE || !PROFILE.classTeacherOf || PROFILE.classTeacherOf === 'NA') return;
+  function loadTeacherMMR(mode, targetClassId) {
+    if (!PROFILE) return;
+    const cid = targetClassId || CURRENT_MMR_CLASS_ID || PROFILE.classTeacherOf;
+    if (!cid || cid === 'NA') {
+      const first = CROSS_CHECK_MMRS.find(x => x.published);
+      if (!first) return;
+      return loadTeacherMMR(first.termMode, first.classId);
+    }
     CURRENT_MMR_MODE = mode;
+    CURRENT_MMR_CLASS_ID = cid;
     document.querySelectorAll('#mmrTermPills button').forEach(b => b.classList.toggle('active', b.dataset.m === mode));
     const wrap = document.getElementById('mmrTableWrap');
     wrap.innerHTML = '<div style="padding:12px">Loading MMR...</div>';
     google.script.run.withSuccessHandler(res => {
       if (!res || res.notReady) {
-        wrap.innerHTML = `<div style="padding:14px;color:var(--muted)">MMR has not been generated yet for <b>${mode}</b>.</div>`;
+        wrap.innerHTML = `<div style="padding:14px;color:var(--muted)">MMR has not been published yet for <b>${mode}</b>.</div>`;
         return;
       }
       const isGraded = res.classInfo.graded_only;
-      document.getElementById('mmrTitle').textContent = `MMR — ${res.classInfo.display_name}`;
+      const isOwn = PROFILE.classTeacherOf === cid;
+      document.getElementById('mmrTitle').textContent = `${isOwn ? 'MMR' : 'Cross-Check MMR'} — ${res.classInfo.display_name}`;
       document.getElementById('mmrMeta').textContent = `${res.classInfo.board} • ${res.termMode} • ${res.students.length} students • Read-only`;
       let html = `<table><thead><tr><th>Roll</th><th class="left">Student</th><th>Att</th>`;
       res.subjects.forEach(s => html += `<th>${s}${isGraded ? '' : `<br/><small>Hi:${res.classHighest[s]||0}</small>`}</th>`);
@@ -1172,7 +1213,7 @@
       wrap.innerHTML = html;
     }).withFailureHandler(e => {
       wrap.innerHTML = `<div style="padding:14px;color:var(--danger)">${e.message}</div>`;
-    }).getClassTeacherMMR(PROFILE.classTeacherOf, mode);
+    }).getClassTeacherMMR(cid, mode);
   }
 
   function syncTopNavVisibility_(activeTab) {
