@@ -256,22 +256,30 @@
     .broadcast-banner .b-label { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #b45309; margin-bottom: 2px; }
     [data-theme="dark"] .broadcast-banner .b-label { color: #fbbf24; }
 
-    /* CUSTOM CHECKBOXES: GREY IN LIGHT MODE, BLACK IN DARK MODE */
+    /* CUSTOM CHECKBOXES: VIVID MAGENTA WHEN CHECKED SO SELECTIONS POP */
     .select-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 8px; margin-top: 6px; }
-    .chk-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-alt); font-size: 12.5px; cursor: pointer; }
+    .chk-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1.5px solid var(--border); border-radius: 9px; background: var(--surface-alt); font-size: 12.5px; cursor: pointer; transition: border-color .15s, background .15s; }
+    .chk-item:has(input[type=checkbox]:checked) {
+      border-color: #d946ef;
+      background: rgba(217, 70, 239, 0.12);
+      font-weight: 700;
+    }
     .chk-item input[type=checkbox] {
-      appearance: none; -webkit-appearance: none; width: 16px; height: 16px; flex-shrink: 0;
+      appearance: none; -webkit-appearance: none; width: 17px; height: 17px; flex-shrink: 0;
       border: 2px solid #9ca3af; border-radius: 4px; background: var(--surface); margin: 0; position: relative; cursor: pointer;
     }
     .chk-item input[type=checkbox]:checked {
-      background: #64748b; border-color: #64748b;
+      background: #c026d3; border-color: #c026d3;
     }
     [data-theme="dark"] .chk-item input[type=checkbox]:checked {
-      background: #000000; border-color: #9ca3af;
+      background: #e879f9; border-color: #f0abfc;
     }
     .chk-item input[type=checkbox]:checked::after {
-      content: "✓"; color: #fff; font-size: 11px; font-weight: 900;
+      content: "✓"; color: #fff; font-size: 12px; font-weight: 900;
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -55%);
+    }
+    [data-theme="dark"] .chk-item input[type=checkbox]:checked::after {
+      color: #2e003e;
     }
 
     .sync-badge { background: rgba(20,184,166,0.16); color: var(--accent); border: 1.2px solid var(--accent); border-radius: 8px; padding: 6px 8px; min-width: 52px; font-size: 13px; font-weight: 800; display: inline-block; text-align: center; }
