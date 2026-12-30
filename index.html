@@ -265,6 +265,9 @@
     }
 
     .sync-badge { background: rgba(20,184,166,0.16); color: var(--accent); border: 1.2px solid var(--accent); border-radius: 8px; padding: 6px 8px; min-width: 52px; font-size: 13px; font-weight: 800; display: inline-block; text-align: center; }
+    .ab-mark { color: var(--danger) !important; font-weight: 800 !important; }
+    nav button:disabled { opacity: 0.42; cursor: not-allowed; }
+    table input.m-unit, table input.m-sem { width: 58px; min-width: 52px; padding: 6px 3px; font-size: 13px; font-weight: 700; text-align: center; }
     th.col-wide, td.col-wide { min-width: 70px; width: 70px; }
 
     .scroll { overflow-x: auto; }
@@ -437,6 +440,7 @@
       <button data-tab="marks" onclick="showTab('marks', this)">Enter Marks</button>
       <button data-tab="attdisc" id="navBtnAD" onclick="showTab('attdisc', this)">Att &amp; Discipline</button>
       <button data-tab="pd" id="navBtnPD" onclick="showTab('pd', this)">Personality Dev</button>
+      <button data-tab="mmr" id="navBtnMMR" onclick="showTab('mmr', this)" disabled title="Available once Admin generates MMR for your class">🔒 View MMR</button>
     </nav>
 
     <div class="wrap">
@@ -501,6 +505,25 @@
           <button class="btn gold" onclick="savePD()">💾 Save PD &amp; Remarks</button>
         </div>
         <div class="scroll" id="pdTableWrap">Loading...</div>
+      </div>
+
+      <!-- TAB 5: VIEW MMR (CLASS TEACHER ONLY — UNLOCKS ONCE ADMIN GENERATES MMR) -->
+      <div id="tab-mmr" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div>
+            <h3 style="margin:0" id="mmrTitle">Master Marksheet (MMR)</h3>
+            <div style="font-size:12px;color:var(--muted)" id="mmrMeta">Read-only view for your Class Teacher class.</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <div class="term-pills" id="mmrTermPills">
+              <button class="active" data-m="SEM_1" onclick="loadTeacherMMR('SEM_1')">SEM 1</button>
+              <button data-m="SEM_2" onclick="loadTeacherMMR('SEM_2')">SEM 2</button>
+              <button data-m="YEARLY" onclick="loadTeacherMMR('YEARLY')">Yearly</button>
+            </div>
+            <button class="btn ghost" style="padding:6px 12px" onclick="refreshMMRStatus_(true)">↻</button>
+          </div>
+        </div>
+        <div class="scroll" id="mmrTableWrap" style="margin-top:8px">Select a term to view your class MMR.</div>
       </div>
     </div>
   </div>
@@ -721,6 +744,13 @@
       const hasCT = PROFILE && PROFILE.classTeacherOf && PROFILE.classTeacherOf !== 'NA';
       document.getElementById('navBtnAD').classList.toggle('hidden', !hasCT);
       document.getElementById('navBtnPD').classList.toggle('hidden', !hasCT);
+      const mmrBtn = document.getElementById('navBtnMMR');
+      if (mmrBtn) {
+        mmrBtn.classList.toggle('hidden', !hasCT);
+        mmrBtn.disabled = true;
+        mmrBtn.textContent = '🔒 View MMR';
+      }
+      if (hasCT) refreshMMRStatus_(false);
       updateHeaderInfo();
       populateClasses(getNavState().classId);
       setTerm(SELECTED_TERM);
@@ -987,24 +1017,99 @@
     });
   }
 
+  let MMR_STATUS = { SEM_1: '', SEM_2: '', YEARLY: '' };
+  let CURRENT_MMR_MODE = 'SEM_1';
+  function refreshMMRStatus_(reloadIfOpen) {
+    if (!PROFILE || !PROFILE.classTeacherOf || PROFILE.classTeacherOf === 'NA') return;
+    google.script.run.withSuccessHandler(st => {
+      MMR_STATUS = st || { SEM_1: '', SEM_2: '', YEARLY: '' };
+      const anyReady = Boolean(MMR_STATUS.SEM_1 || MMR_STATUS.SEM_2 || MMR_STATUS.YEARLY);
+      const btn = document.getElementById('navBtnMMR');
+      if (btn) {
+        btn.disabled = !anyReady;
+        btn.textContent = anyReady ? 'View MMR' : '🔒 View MMR';
+        btn.title = anyReady ? `View MMR for ${getClassDisplay(PROFILE.classTeacherOf)}` : 'Disabled until Admin generates MMR for your class';
+      }
+      document.querySelectorAll('#mmrTermPills button').forEach(b => {
+        const ready = Boolean(MMR_STATUS[b.dataset.m]);
+        b.disabled = !ready;
+        b.style.opacity = ready ? '1' : '0.4';
+      });
+      if (reloadIfOpen && CURRENT_TAB === 'mmr' && anyReady) {
+        const mode = MMR_STATUS[CURRENT_MMR_MODE] ? CURRENT_MMR_MODE : (MMR_STATUS.SEM_1 ? 'SEM_1' : (MMR_STATUS.SEM_2 ? 'SEM_2' : 'YEARLY'));
+        loadTeacherMMR(mode);
+      }
+    }).withFailureHandler(() => {}).getMMRStatus(PROFILE.classTeacherOf);
+  }
+
+  function loadTeacherMMR(mode) {
+    if (!PROFILE || !PROFILE.classTeacherOf || PROFILE.classTeacherOf === 'NA') return;
+    CURRENT_MMR_MODE = mode;
+    document.querySelectorAll('#mmrTermPills button').forEach(b => b.classList.toggle('active', b.dataset.m === mode));
+    const wrap = document.getElementById('mmrTableWrap');
+    wrap.innerHTML = '<div style="padding:12px">Loading MMR...</div>';
+    google.script.run.withSuccessHandler(res => {
+      if (!res || res.notReady) {
+        wrap.innerHTML = `<div style="padding:14px;color:var(--muted)">MMR has not been generated yet for <b>${mode}</b>.</div>`;
+        return;
+      }
+      const isGraded = res.classInfo.graded_only;
+      document.getElementById('mmrTitle').textContent = `MMR — ${res.classInfo.display_name}`;
+      document.getElementById('mmrMeta').textContent = `${res.classInfo.board} • ${res.termMode} • ${res.students.length} students • Read-only`;
+      let html = `<table><thead><tr><th>Roll</th><th class="left">Student</th><th>Att</th>`;
+      res.subjects.forEach(s => html += `<th>${s}${isGraded ? '' : `<br/><small>Hi:${res.classHighest[s]||0}</small>`}</th>`);
+      if (!isGraded) html += `<th>Disc</th><th>Total</th><th>%</th><th>Grd</th>`;
+      html += `</tr></thead><tbody>`;
+      res.students.forEach(st => {
+        html += `<tr><td>${st.rollNo}</td><td class="left"><b>${st.studentName}</b></td><td>${st.attendanceText}</td>`;
+        st.subjects.forEach(sr => {
+          const isAb = sr.isAbsent || String(sr.score || '').toLowerCase() === 'ab' || String(sr.grade || '').toLowerCase() === 'ab';
+          if (isAb) {
+            html += `<td class="ab-mark">Ab</td>`;
+          } else {
+            const subGraded = isGraded || sr.evalMode === 'GRADED';
+            html += `<td>${subGraded ? (sr.grade || '-') : (sr.score !== '' ? `${sr.score} (${sr.grade||'-'})` : '-')}</td>`;
+          }
+        });
+        if (!isGraded) {
+          html += `<td>${st.disciplineMarks!==''?st.disciplineMarks:'-'}</td><td><b>${st.grandTotal!==''?st.grandTotal:'-'}</b></td><td>${st.percentage!==''?st.percentage+'%':'-'}</td><td>${st.overallGrade||'-'}</td>`;
+        }
+        html += `</tr>`;
+      });
+      html += `</tbody></table>`;
+      wrap.innerHTML = html;
+    }).withFailureHandler(e => {
+      wrap.innerHTML = `<div style="padding:14px;color:var(--danger)">${e.message}</div>`;
+    }).getClassTeacherMMR(PROFILE.classTeacherOf, mode);
+  }
+
   /* TABS */
   function showTab(name, btn) {
+    if (name === 'mmr') {
+      const anyReady = Boolean(MMR_STATUS.SEM_1 || MMR_STATUS.SEM_2 || MMR_STATUS.YEARLY);
+      if (!anyReady) return toast('MMR is disabled until Admin generates it for your class.', 3500);
+    }
     CURRENT_TAB = name;
     pushHistory_('portal', name);
-    ['myuploads', 'marks', 'attdisc', 'pd'].forEach(k => document.getElementById('tab-' + k).classList.toggle('hidden', k !== name));
+    ['myuploads', 'marks', 'attdisc', 'pd', 'mmr'].forEach(k => document.getElementById('tab-' + k).classList.toggle('hidden', k !== name));
     document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
     saveNavState({ screen: 'portal', tab: name, board: SELECTED_BOARD, term: SELECTED_TERM });
-    document.getElementById('sharedPicker').classList.toggle('hidden', name === 'myuploads');
+    document.getElementById('sharedPicker').classList.toggle('hidden', name === 'myuploads' || name === 'mmr');
     document.getElementById('subjectBox').style.display = (name === 'marks') ? 'block' : 'none';
     if (name === 'myuploads') { setBoard(getHomeBoard_()); renderMyDashboard(); }
     if (name === 'marks') populateClasses(getNavState().classId);
-    if (name === 'attdisc' || name === 'pd') {
+    if (name === 'attdisc' || name === 'pd' || name === 'mmr') {
       if (PROFILE.classTeacherOf && PROFILE.classTeacherOf !== 'NA') {
         const c = BOOT.classes.find(x => x.class_id === PROFILE.classTeacherOf);
-        if (c) { setBoard(c.board); populateClasses(c.class_id); }
+        if (c) { setBoard(c.board); if (name !== 'mmr') populateClasses(c.class_id); }
       }
-      if (name === 'attdisc') loadAttDiscGrid(); else loadPDGrid();
+      if (name === 'attdisc') loadAttDiscGrid();
+      else if (name === 'pd') loadPDGrid();
+      else {
+        const mode = MMR_STATUS[CURRENT_MMR_MODE] ? CURRENT_MMR_MODE : (MMR_STATUS.SEM_1 ? 'SEM_1' : (MMR_STATUS.SEM_2 ? 'SEM_2' : 'YEARLY'));
+        loadTeacherMMR(mode);
+      }
     }
   }
 
@@ -1131,12 +1236,19 @@
           html += `<tr data-adm="${st.a}" data-roll="${st.r}" data-name="${st.n}"><td>${st.r}</td><td class="left"><b>${st.n}</b><br/><small style="opacity:.6">${st.a}</small></td>
             <td><select class="m-grade" onchange="saveMarksDraft()">${GRADES.map(g => `<option value="${g}" ${gv===g?'selected':''}>${g||'-'}</option>`).join('')}</select></td></tr>`;
         } else {
-          const uv = d ? d.unit : (m.unit ?? ''), sv = d ? d.sem : (m.sem ?? '');
-          const tv = (uv !== '' || sv !== '') ? (Number(uv || 0) + Number(sv || 0)) : '';
+          const rawU = d ? d.unit : (m.unit ?? ''), rawS = d ? d.sem : (m.sem ?? '');
+          const isAbStr = (v) => String(v || '').trim().toLowerCase() === 'ab';
+          const uAb = isAbStr(rawU), sAb = isAbStr(rawS);
+          const uv = uAb ? 'Ab' : rawU, sv = sAb ? 'Ab' : rawS;
+          let tv = '', gv = '';
+          if (uv !== '' || sv !== '') {
+            if ((uAb || uv === '') && (sAb || sv === '') && (uAb || sAb)) { tv = 'Ab'; gv = 'Ab'; }
+            else { tv = Number(uAb || uv === '' ? 0 : uv) + Number(sAb || sv === '' ? 0 : sv); gv = gradeLocal(tv); }
+          }
           html += `<tr data-adm="${st.a}" data-roll="${st.r}" data-name="${st.n}"><td>${st.r}</td><td class="left"><b>${st.n}</b><br/><small style="opacity:.6">${st.a}</small></td>
-            <td><input class="m-unit" type="number" min="0" max="20" value="${uv}" oninput="calcRow(this);saveMarksDraft()"/></td>
-            <td><input class="m-sem" type="number" min="0" max="80" value="${sv}" oninput="calcRow(this);saveMarksDraft()"/></td>
-            <td class="m-tot"><b>${tv}</b></td><td class="m-grd"><b>${tv!==''?gradeLocal(tv):''}</b></td></tr>`;
+            <td><input class="m-unit ${uAb?'ab-mark':''}" type="text" placeholder="0-20/Ab" value="${uv}" oninput="calcRow(this);saveMarksDraft()"/></td>
+            <td><input class="m-sem ${sAb?'ab-mark':''}" type="text" placeholder="0-80/Ab" value="${sv}" oninput="calcRow(this);saveMarksDraft()"/></td>
+            <td class="m-tot ${tv==='Ab'?'ab-mark':''}"><b>${tv}</b></td><td class="m-grd ${gv==='Ab'?'ab-mark':''}"><b>${gv}</b></td></tr>`;
         }
       });
       html += `</tbody></table>`;
@@ -1151,11 +1263,31 @@
     return 'E';
   }
   function calcRow(inp) {
+    // Auto-normalize any case of AB/ab/Ab/aB -> Ab (red, counted as 0 in %)
+    const vRaw = String(inp.value || '').trim();
+    if (vRaw.toLowerCase() === 'ab') {
+      inp.value = 'Ab';
+      inp.classList.add('ab-mark');
+    } else {
+      inp.classList.remove('ab-mark');
+    }
     const tr = inp.closest('tr');
-    const u = tr.querySelector('.m-unit').value, s = tr.querySelector('.m-sem').value;
-    if (u === '' && s === '') { tr.querySelector('.m-tot').innerHTML = ''; tr.querySelector('.m-grd').innerHTML = ''; return; }
-    const tot = Number(u || 0) + Number(s || 0);
-    tr.querySelector('.m-tot').innerHTML = `<b>${tot}</b>`; tr.querySelector('.m-grd').innerHTML = `<b>${gradeLocal(tot)}</b>`;
+    const uEl = tr.querySelector('.m-unit'), sEl = tr.querySelector('.m-sem');
+    const uRaw = String(uEl.value || '').trim(), sRaw = String(sEl.value || '').trim();
+    const uAb = uRaw.toLowerCase() === 'ab', sAb = sRaw.toLowerCase() === 'ab';
+    const totCell = tr.querySelector('.m-tot'), grdCell = tr.querySelector('.m-grd');
+    if (uRaw === '' && sRaw === '') {
+      totCell.classList.remove('ab-mark'); grdCell.classList.remove('ab-mark');
+      totCell.innerHTML = ''; grdCell.innerHTML = ''; return;
+    }
+    if ((uAb || uRaw === '') && (sAb || sRaw === '') && (uAb || sAb)) {
+      totCell.classList.add('ab-mark'); grdCell.classList.add('ab-mark');
+      totCell.innerHTML = `<b>Ab</b>`; grdCell.innerHTML = `<b>Ab</b>`; return;
+    }
+    totCell.classList.remove('ab-mark'); grdCell.classList.remove('ab-mark');
+    const tot = Number(uAb || uRaw === '' ? 0 : uRaw) + Number(sAb || sRaw === '' ? 0 : sRaw);
+    totCell.innerHTML = `<b>${isNaN(tot) ? '' : tot}</b>`;
+    grdCell.innerHTML = `<b>${isNaN(tot) ? '' : gradeLocal(tot)}</b>`;
   }
   function saveMarks() {
     if (!CURRENT_CLASS) return;
