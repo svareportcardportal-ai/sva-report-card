@@ -245,6 +245,16 @@
     .pill.ok { background: #dcfce7; color: #166534; }
     .pill.pend { background: #fef3c7; color: #92400e; }
     .pill.over { background: #fee2e2; color: #991b1b; }
+    .broadcast-banner {
+      display: flex; align-items: flex-start; gap: 10px;
+      margin-bottom: 12px; padding: 11px 14px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(245,158,11,0.16), rgba(217,119,6,0.08));
+      border: 1.5px solid #f59e0b; border-left: 5px solid #d97706;
+      color: var(--text); font-size: 13px; line-height: 1.45;
+    }
+    .broadcast-banner .b-icon { font-size: 18px; line-height: 1.1; flex-shrink: 0; }
+    .broadcast-banner .b-label { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #b45309; margin-bottom: 2px; }
+    [data-theme="dark"] .broadcast-banner .b-label { color: #fbbf24; }
 
     /* CUSTOM CHECKBOXES: GREY IN LIGHT MODE, BLACK IN DARK MODE */
     .select-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 8px; margin-top: 6px; }
@@ -502,6 +512,13 @@
     <div class="wrap">
       <!-- TAB 1: MY UPLOADS -->
       <div id="tab-myuploads" class="card">
+        <div id="broadcastBanner" class="broadcast-banner hidden" role="alert">
+          <div class="b-icon">📢</div>
+          <div style="min-width:0;flex:1">
+            <div class="b-label">Notice from Principal / Admin</div>
+            <div id="broadcastBannerText" style="white-space:pre-wrap;word-break:break-word"></div>
+          </div>
+        </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
           <div>
             <h3 style="margin:0" id="myDashTitle">My Upload Progress</h3>
@@ -1288,18 +1305,63 @@
     }
   }
 
+  /* DEADLINE & NOTICE HELPERS */
+  function parseDeadline_(raw) {
+    if (!raw) return null;
+    if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
+    const s = String(raw).trim();
+    if (!s) return null;
+    const mFull = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (mFull) {
+      const dt = new Date(`${mFull[1]}-${mFull[2]}-${mFull[3]}T${mFull[4]}:${mFull[5]}:${mFull[6] || '00'}+05:30`);
+      return isNaN(dt.getTime()) ? null : dt;
+    }
+    const mDate = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (mDate) {
+      const dt = new Date(`${mDate[1]}-${mDate[2]}-${mDate[3]}T23:59:59+05:30`);
+      return isNaN(dt.getTime()) ? null : dt;
+    }
+    const dt = new Date(s);
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+  function fmtDeadline_(raw) {
+    const d = parseDeadline_(raw);
+    if (!d) return raw || '—';
+    const dateStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const timeStr = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+    return `${dateStr}, ${timeStr}`;
+  }
+  function updateBroadcastBanner_(noticeText) {
+    const el = document.getElementById('broadcastBanner');
+    const txtEl = document.getElementById('broadcastBannerText');
+    if (!el || !txtEl) return;
+    const txt = String(noticeText || '').trim();
+    if (txt) {
+      txtEl.textContent = txt;
+      el.classList.remove('hidden');
+    } else {
+      txtEl.textContent = '';
+      el.classList.add('hidden');
+    }
+  }
+
   /* DASHBOARD */
   function renderMyDashboard() {
     if (!PROFILE || !BOOT) return;
     document.getElementById('myDashTitle').textContent = `Welcome, ${PROFILE.name || PROFILE.email}`;
+    updateBroadcastBanner_(BOOT.admin_notice);
     google.script.run.withSuccessHandler(prog => {
+      if (typeof prog.admin_notice === 'string') {
+        BOOT.admin_notice = prog.admin_notice;
+        updateBroadcastBanner_(prog.admin_notice);
+      }
       const dlRaw = prog.deadline || '';
-      const dlParsed = new Date(dlRaw);
-      let dlEnd = isNaN(dlParsed.getTime()) ? null : new Date(dlParsed.getFullYear(), dlParsed.getMonth(), dlParsed.getDate(), 23, 59, 59, 999).getTime();
+      const dlParsed = parseDeadline_(dlRaw);
+      const dlEnd = dlParsed ? dlParsed.getTime() : null;
       const hrsLeft = dlEnd ? (dlEnd - Date.now()) / 3600000 : 9999;
       const isUrgent = Boolean(prog.isOverdue || hrsLeft <= 48);
       const dlColor = isUrgent ? '#ef4444' : '#f97316';
-      const dlLabel = isNaN(dlParsed.getTime()) ? dlRaw : dlParsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      const dlLabel = fmtDeadline_(dlRaw);
       const dlTag = prog.isOverdue ? ' (OVERDUE!)' : (hrsLeft <= 48 ? ' (DUE SOON!)' : '');
       document.getElementById('myDashSub').innerHTML = `${prog.term} &bull; <span style="color:${dlColor};font-weight:800">Deadline: ${dlLabel}${dlTag}</span>`;
       const mySet = new Set([...(PROFILE.classesTeaching || [])]);
